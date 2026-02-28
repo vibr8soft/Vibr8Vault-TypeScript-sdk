@@ -1,0 +1,49 @@
+{
+  "name": "@vibr8vault/sdk",
+  "version": "0.5.0",
+  "description": "TypeScript SDK for Vibr8Vault secrets manager",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^3.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "author": "Vibr8Soft",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vibr8soft/Vibr8Vault-TypeScript-sdk.git",
+    "directory": "lib/sdk/typescript"
+  },
+  "homepage": "https://github.com/vibr8soft/Vibr8Vault-TypeScript-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/vibr8soft/Vibr8Vault-TypeScript-sdk/issues"
+  },
+  "keywords": [
+    "vibr8vault",
+    "secrets",
+    "vault",
+    "secrets-manager",
+    "sdk",
+    "typescript"
+  ],
+  "sideEffects": false
+}
