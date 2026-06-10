@@ -79,6 +79,8 @@ vault.sys.init();
 vault.sys.unseal(key);
 vault.sys.seal();
 vault.sys.rotate();
+await vault.sys.backup(passphrase, { includeAudit: true }); // → ArrayBuffer (.vvb)
+await vault.sys.restore(file, passphrase);                  // fresh vault only
 ```
 
 ### Namespaces

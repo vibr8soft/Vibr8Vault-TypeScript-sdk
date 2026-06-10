@@ -99,6 +99,12 @@ export interface RotateResponse {
   errors?: string[];
 }
 
+export interface RestoreResponse {
+  restored: boolean;
+  entries: number;
+  message: string;
+}
+
 export interface UserResponse {
   id: string;
   username: string;

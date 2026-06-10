@@ -264,6 +264,64 @@ describe('Vibr8Vault', () => {
         expect.objectContaining({ method: 'POST' }),
       );
     });
+
+    it('downloads an encrypted backup', async () => {
+      const payload = new Uint8Array([1, 2, 3]).buffer;
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        arrayBuffer: () => Promise.resolve(payload),
+        json: () => Promise.reject(new Error('binary body')),
+      } as unknown as Response);
+
+      const data = await client.sys.backup('a-long-enough-pass');
+      expect(new Uint8Array(data)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:8200/sys/backup',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ passphrase: 'a-long-enough-pass', include_audit: true }),
+        }),
+      );
+    });
+
+    it('passes include_audit: false through to the backup request', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true, status: 200,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+      } as unknown as Response);
+
+      await client.sys.backup('a-long-enough-pass', { includeAudit: false });
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:8200/sys/backup',
+        expect.objectContaining({
+          body: JSON.stringify({ passphrase: 'a-long-enough-pass', include_audit: false }),
+        }),
+      );
+    });
+
+    it('restores a backup via multipart form', async () => {
+      mockFetch.mockResolvedValue(jsonResponse({
+        restored: true, entries: 12, message: 'vault restored and sealed',
+      }));
+
+      const resp = await client.sys.restore(new Uint8Array([9, 9]), 'a-long-enough-pass');
+      expect(resp.restored).toBe(true);
+      expect(resp.entries).toBe(12);
+
+      const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('http://localhost:8200/sys/restore');
+      expect(init.method).toBe('POST');
+      expect(init.body).toBeInstanceOf(FormData);
+      const form = init.body as FormData;
+      expect(form.get('passphrase')).toBe('a-long-enough-pass');
+      expect(form.get('file')).toBeInstanceOf(Blob);
+    });
+
+    it('throws Vibr8VaultError when backup fails', async () => {
+      mockFetch.mockResolvedValue(jsonResponse({ error: 'passphrase must be at least 12 characters' }, 400));
+      await expect(client.sys.backup('short')).rejects.toThrow(Vibr8VaultError);
+    });
   });
 
   describe('error handling', () => {
