@@ -15,6 +15,7 @@ import type {
   UnsealResponse,
   InitResponse,
   RotateResponse,
+  RestoreResponse,
   UserResponse,
   UserListResponse,
   UserCreateOpts,
@@ -54,6 +55,18 @@ export class Vibr8Vault {
     return path.split('/').map(encodeURIComponent).join('/');
   }
 
+  /** Extract the server's {"error": "..."} message from a failed response. */
+  private async errorMessage(resp: Response): Promise<string> {
+    let message = `HTTP ${resp.status}`;
+    try {
+      const err = await resp.json() as { error?: string };
+      if (err.error) message = err.error;
+    } catch {
+      // Non-JSON error body — keep the generic "HTTP <status>" message
+    }
+    return message;
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {};
     if (this.token) {
@@ -70,14 +83,7 @@ export class Vibr8Vault {
     });
 
     if (!resp.ok) {
-      let message = `HTTP ${resp.status}`;
-      try {
-        const err = await resp.json() as { error?: string };
-        if (err.error) message = err.error;
-      } catch {
-        // Non-JSON error body — keep the generic "HTTP <status>" message
-      }
-      throw new Vibr8VaultError(message, resp.status, resp);
+      throw new Vibr8VaultError(await this.errorMessage(resp), resp.status, resp);
     }
 
     if (resp.status === 204) {
@@ -185,6 +191,39 @@ export class Vibr8Vault {
     },
     rotate: (): Promise<RotateResponse> => {
       return this.request('POST', '/sys/rotate');
+    },
+    /**
+     * Download a passphrase-encrypted backup (.vvb) of the entire vault.
+     * Requires an admin (root or operator) token. Audit entries are included
+     * unless `includeAudit` is false.
+     */
+    backup: async (passphrase: string, opts?: { includeAudit?: boolean }): Promise<ArrayBuffer> => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
+      const resp = await fetch(`${this.address}/sys/backup`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ passphrase, include_audit: opts?.includeAudit ?? true }),
+      });
+      if (!resp.ok) {
+        throw new Vibr8VaultError(await this.errorMessage(resp), resp.status, resp);
+      }
+      return resp.arrayBuffer();
+    },
+    /**
+     * Restore a backup into a fresh (uninitialized) vault. The vault remains
+     * sealed afterwards; unseal it with the shards from the time of the backup.
+     */
+    restore: async (file: Blob | Uint8Array, passphrase: string): Promise<RestoreResponse> => {
+      const form = new FormData();
+      form.append('passphrase', passphrase);
+      const blob = file instanceof Blob ? file : new Blob([file as BlobPart]);
+      form.append('file', blob, 'backup.vvb');
+      const resp = await fetch(`${this.address}/sys/restore`, { method: 'POST', body: form });
+      if (!resp.ok) {
+        throw new Vibr8VaultError(await this.errorMessage(resp), resp.status, resp);
+      }
+      return resp.json() as Promise<RestoreResponse>;
     },
   };
 
