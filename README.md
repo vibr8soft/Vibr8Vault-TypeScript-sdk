@@ -140,5 +140,5 @@ try {
 
 ## Requirements
 
-- Node.js 18+
+- Node.js 20+
 - A running Vibr8Vault instance
